@@ -285,3 +285,29 @@ def test_role_dependencies(client):
     assert client.get("/_test/admin-only").json() == {"ok": "admin"}
     assert client.get("/_test/doctor-only").status_code == 403
 
+
+
+# ---------- Stage 7: token lifetime edge cases ----------
+def test_expired_access_token_recovered_by_refresh(client):
+    """What the frontend does on a 401: refresh, then retry."""
+    register_patient(client)
+    login(client, "pat1@example.com")
+    user_id = client.get("/auth/me").json()["id"]
+    now = security.now_utc()
+    real = next(c for c in client.cookies.jar if c.name == "access_token")
+    client.cookies.set("access_token", jwt.encode(  # overwrite it in place, as a browser would
+        {"sub": str(user_id), "type": "access", "role": "patient", "jti": "x",
+         "iat": now - timedelta(minutes=20), "exp": now - timedelta(minutes=5)},
+        config.JWT_SECRET_KEY, algorithm="HS256"), domain=real.domain, path=real.path)
+    assert client.get("/auth/me").status_code == 401
+    assert client.post("/auth/refresh", headers=csrf(client)).status_code == 200
+    assert client.get("/auth/me").json()["id"] == user_id
+
+
+def test_expired_refresh_session_rejected(client):
+    register_patient(client)
+    login(client, "pat1@example.com")
+    with SessionLocal() as db:
+        db.scalar(select(RefreshSession)).expires_at = security.now_utc() - timedelta(seconds=1)
+        db.commit()
+    assert client.post("/auth/refresh", headers=csrf(client)).status_code == 401

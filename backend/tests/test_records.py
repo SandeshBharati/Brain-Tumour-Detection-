@@ -287,3 +287,29 @@ def test_audit_logs(world):
     assert all(e["user_id"] == pat1_user for e in mine)
     admin_view = world["admin"].get("/admin/audit-logs", params={"action": "assign_patient"}).json()
     assert len(admin_view) == 2
+
+
+# ---------- Stage 7: integration edge cases ----------
+def test_deactivated_patient_cannot_upload_or_read(world):
+    with SessionLocal() as db:
+        uid = db.scalar(select(User.id).where(User.username == "pat1"))
+    world["admin"].post(f"/admin/users/{uid}/deactivate")
+    assert world["pat1"].upload().status_code == 401
+    assert world["pat1"].get("/predictions").status_code == 401
+
+
+def test_unassigned_doctor_cannot_upload_or_report(world):
+    pred = world["pat1"].upload().json()["id"]
+    aid = world["admin"].get("/admin/assignments", params={"doctor_id": world["doca_id"]}).json()[0]["id"]
+    world["admin"].delete(f"/admin/assignments/{aid}")
+    assert world["doca"].upload(patient_id=world["p1"]).status_code == 404
+    assert world["doca"].post("/reports", json={"prediction_id": pred}).status_code == 404
+    assert world["doca"].get("/doctor/dashboard").json()["assigned_patients"] == 0
+
+
+def test_doctor_filters_draft_reports(world):
+    preds = [world["pat1"].upload().json()["id"] for _ in range(2)]
+    world["doca"].post("/reports", json={"prediction_id": preds[0]})
+    world["doca"].post("/reports", json={"prediction_id": preds[1], "status": "final"})
+    drafts = world["doca"].get("/reports", params={"report_status": "draft"}).json()
+    assert [r["prediction_id"] for r in drafts] == [preds[0]]
