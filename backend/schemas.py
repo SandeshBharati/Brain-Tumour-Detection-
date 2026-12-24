@@ -4,19 +4,25 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+AI_DISCLAIMER = (
+    "AI prediction for clinical decision support only. "
+    "It is not a confirmed medical diagnosis; a qualified doctor must review it."
+)
+
 
 class PredictionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    patient_id: int | None = None
-    user_id: int | None = None
+    patient_id: int
+    user_id: int
     original_filename: str
     stored_filename: str
     predicted_class: str
     confidence: float
     probabilities: dict[str, float]
     created_at: datetime
+    disclaimer: str = AI_DISCLAIMER
 
 
 # ---------- Authentication ----------
@@ -80,3 +86,145 @@ class AuthResponse(BaseModel):
 
     user: UserResponse
     csrf_token: str
+
+
+# ---------- Patients, doctors, assignments ----------
+class PatientResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int | None
+    patient_code: str | None
+    name: str
+    date_of_birth: date
+    gender: str
+    phone: str | None
+    email: str | None
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PatientCreate(BaseModel):
+    """Admin-created patient record (no login account)."""
+
+    name: str = Field(min_length=1, max_length=100)
+    date_of_birth: date
+    gender: Literal["male", "female", "other"]
+    patient_code: str | None = Field(default=None, max_length=20)
+    phone: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
+    notes: str | None = None
+
+
+class PatientUpdate(BaseModel):
+    """Admin edit of patient details; only the fields sent are changed."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    date_of_birth: date | None = None
+    gender: Literal["male", "female", "other"] | None = None
+    patient_code: str | None = Field(default=None, max_length=20)
+    phone: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
+    notes: str | None = None
+
+
+class PatientSelfUpdate(BaseModel):
+    """What a patient may change in their own profile."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    phone: str | None = Field(default=None, max_length=20)
+
+
+class DoctorResponse(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    email: str
+    full_name: str
+    is_active: bool
+    specialization: str | None
+    license_number: str
+    phone: str | None
+    verification_status: str
+    verified_at: datetime | None
+    created_at: datetime
+
+
+class AssignmentCreate(BaseModel):
+    doctor_id: int
+    patient_id: int
+
+
+class AssignmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    doctor_id: int
+    patient_id: int
+    assigned_by: int
+    assigned_at: datetime
+
+
+# ---------- Medical reports ----------
+class ReportCreate(BaseModel):
+    prediction_id: int
+    observations: str | None = Field(default=None, max_length=10000)
+    diagnosis_notes: str | None = Field(default=None, max_length=10000)
+    recommendations: str | None = Field(default=None, max_length=10000)
+    status: Literal["draft", "final"] = "draft"
+
+
+class ReportUpdate(BaseModel):
+    observations: str | None = Field(default=None, max_length=10000)
+    diagnosis_notes: str | None = Field(default=None, max_length=10000)
+    recommendations: str | None = Field(default=None, max_length=10000)
+    status: Literal["draft", "final"] | None = None
+
+
+class ReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    prediction_id: int
+    patient_id: int
+    doctor_id: int
+    doctor_name: str
+    observations: str | None
+    diagnosis_notes: str | None
+    recommendations: str | None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+# ---------- Dashboards and audit ----------
+class AuditLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int | None
+    action: str
+    entity_type: str | None
+    entity_id: int | None
+    details: dict | None
+    created_at: datetime
+
+
+class AdminStats(BaseModel):
+    doctors_total: int
+    doctors_active: int
+    doctors_inactive: int
+    doctors_pending: int
+    doctors_rejected: int
+    patients_total: int
+    predictions_total: int
+    reports_total: int
+    recent_activity: list[AuditLogResponse]
+
+
+class DoctorDashboard(BaseModel):
+    assigned_patients: int
+    pending_reports: int  # predictions of assigned patients with no report or only a draft
+    completed_reports: int  # final reports for assigned patients
+    recent_predictions: list[PredictionResponse]

@@ -285,10 +285,3 @@ def test_role_dependencies(client):
     assert client.get("/_test/admin-only").json() == {"ok": "admin"}
     assert client.get("/_test/doctor-only").status_code == 403
 
-
-# ---------- existing API ----------
-def test_existing_predict_endpoint_still_works(client):
-    from pathlib import Path
-    r = client.post("/predict", files={"file": ("scan.jpg", b"\xff\xd8fake", "image/jpeg")})
-    assert r.status_code == 200 and r.json()["predicted_class"] == "glioma"
-    (Path(__file__).resolve().parents[1] / "uploads" / r.json()["stored_filename"]).unlink()

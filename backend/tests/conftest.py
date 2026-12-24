@@ -58,3 +58,10 @@ def client():
     from main import app
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _temporary_upload_dir(tmp_path, monkeypatch):
+    """Uploaded test images go to a temp folder, never backend/uploads."""
+    import records_routes
+    monkeypatch.setattr(records_routes, "UPLOAD_DIR", tmp_path)

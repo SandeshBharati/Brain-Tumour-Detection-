@@ -156,10 +156,8 @@ class Prediction(Base):
     __tablename__ = "predictions"
 
     id = Column(Integer, primary_key=True, index=True)
-    # Still optional so the current /predict endpoint keeps working. A later
-    # migration makes them required, together with the authenticated /predict.
-    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)  # who uploaded it
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)  # who uploaded it
     original_filename = Column(String(255), nullable=False)
     stored_filename = Column(String(255), nullable=False, unique=True)
     predicted_class = Column(String(50), nullable=False)
