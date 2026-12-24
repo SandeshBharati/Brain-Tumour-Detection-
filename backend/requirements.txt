@@ -21,3 +21,4 @@ pydantic==2.14.4
 sqlalchemy==2.1.10
 psycopg[binary]==3.3.11
 python-dotenv==1.2.4
+alembic==1.20.1        # database migrations (backend/alembic)

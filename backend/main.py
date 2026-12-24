@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 import db_models
 import predictor
-from database import Base, engine, get_db
+from database import get_db
 from schemas import PredictionResponse
 
 load_dotenv()
@@ -21,8 +21,8 @@ UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
-Base.metadata.create_all(bind=engine)
-
+# Tables are created and changed by Alembic migrations, not here:
+#   cd backend && ..\venv\Scripts\alembic upgrade head
 app = FastAPI(title="Brain Tumor Detection API")
 
 app.add_middleware(
