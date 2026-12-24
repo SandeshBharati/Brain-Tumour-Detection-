@@ -22,3 +22,11 @@ sqlalchemy==2.1.10
 psycopg[binary]==3.3.11
 python-dotenv==1.2.4
 alembic==1.20.1        # database migrations (backend/alembic)
+
+# Authentication
+argon2-cffi==25.1.0
+PyJWT==2.15.1
+
+# Testing
+pytest==9.2.0
+httpx==0.29.0          # used by FastAPI's TestClient

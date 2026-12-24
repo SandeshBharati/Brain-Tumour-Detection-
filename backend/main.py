@@ -1,6 +1,5 @@
 """API routes."""
 
-import os
 import uuid
 from pathlib import Path
 
@@ -10,8 +9,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
+import config
 import db_models
 import predictor
+from auth_routes import router as auth_router
 from database import get_db
 from schemas import PredictionResponse
 
@@ -25,12 +26,16 @@ ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 #   cd backend && ..\venv\Scripts\alembic upgrade head
 app = FastAPI(title="Brain Tumor Detection API")
 
+# Explicit origins only: browsers refuse credentialed requests with a "*" origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.CORS_ORIGINS,
+    allow_credentials=True,  # needed for the HttpOnly auth cookies
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
+
+app.include_router(auth_router)
 
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
