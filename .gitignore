@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Secrets
+.env
+
+# Uploaded MRI images (keep the folder)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Model file is ~290 MB; use Git LFS if you want it in the repo
+backend/ml_models/*.keras
+
+# Frontend
+node_modules/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Dataset and archives
+MRI_Images/
+*.zip
+# Local backup copies
+*.bak

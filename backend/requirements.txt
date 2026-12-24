@@ -1,0 +1,23 @@
+# Versions installed and verified in the project venv (Python 3.12.3, Windows, CPU).
+# TensorFlow has no GPU support on native Windows since 2.11.
+
+# Model inference
+tensorflow==2.22.1
+keras==3.16.0          # model was saved with Keras 3.15.1; needs Keras 3
+numpy==2.5.5
+pillow==13.0.0
+
+# Evaluation / plotting
+matplotlib==3.11.2
+scikit-learn==1.10.0
+
+# API
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
+pydantic==2.14.4
+
+# Database (PostgreSQL; SQLAlchemy 2.1 uses the psycopg 3 driver for postgresql:// URLs)
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.11
+python-dotenv==1.2.4

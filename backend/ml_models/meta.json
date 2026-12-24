@@ -1,0 +1,11 @@
+{
+  "class_names": [
+    "glioma",
+    "meningioma",
+    "notumor",
+    "pituitary"
+  ],
+  "img_size": 224,
+  "backbone": "vgg16",
+  "use_tta": true
+}
