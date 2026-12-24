@@ -1,62 +1,60 @@
-import { useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { HOME_BY_ROLE, useAuth } from "./auth/AuthContext";
+import ProtectedRoute from "./auth/ProtectedRoute";
+import Layout from "./components/Layout";
+import { Loading } from "./components/ui";
+import { AdminActivity, AdminAssignments, AdminDashboard, AdminDoctors, AdminPatients } from "./pages/admin/AdminPages";
+import { LoginPage, RegisterDoctorPage, RegisterPatientPage } from "./pages/AuthPages";
+import { DoctorDashboard, DoctorPatients } from "./pages/doctor/DoctorPages";
+import { PatientDashboard, PatientProfile, PatientReports, PatientScans } from "./pages/patient/PatientPages";
+import { MyActivityPage, PatientDetailPage, PredictionDetailPage } from "./pages/SharedPages";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+function Home() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  return <Navigate to={user ? HOME_BY_ROLE[user.role] : "/login"} replace />;
+}
 
 export default function App() {
-  const [file, setFile] = useState(null);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (!file) return;
-    setLoading(true);
-    setError("");
-    setResult(null);
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      const response = await fetch(`${API_URL}/predict`, { method: "POST", body: formData });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Prediction failed");
-      setResult(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
-    <main style={{ maxWidth: 560, margin: "40px auto", fontFamily: "sans-serif" }}>
-      <h1>Brain Tumor Detection</h1>
-      <form onSubmit={handleSubmit}>
-        <input type="file" accept=".jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files[0])} />
-        <button type="submit" disabled={!file || loading}>
-          {loading ? "Analyzing..." : "Predict"}
-        </button>
-      </form>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPatientPage />} />
+      <Route path="/register/doctor" element={<RegisterDoctorPage />} />
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      <Route element={<ProtectedRoute role="admin" />}>
+        <Route element={<Layout />}>
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/doctors" element={<AdminDoctors />} />
+          <Route path="/admin/patients" element={<AdminPatients />} />
+          <Route path="/admin/patients/:id" element={<PatientDetailPage />} />
+          <Route path="/admin/predictions/:id" element={<PredictionDetailPage />} />
+          <Route path="/admin/assignments" element={<AdminAssignments />} />
+          <Route path="/admin/activity" element={<AdminActivity />} />
+        </Route>
+      </Route>
 
-      {result && (
-        <section>
-          <h2>
-            {result.predicted_class} ({(result.confidence * 100).toFixed(2)}%)
-          </h2>
-          <img src={`${API_URL}/uploads/${result.stored_filename}`} alt="MRI" width={224} />
-          <ul>
-            {Object.entries(result.probabilities).map(([name, prob]) => (
-              <li key={name}>
-                {name}: {(prob * 100).toFixed(2)}%
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </main>
+      <Route element={<ProtectedRoute role="doctor" />}>
+        <Route element={<Layout />}>
+          <Route path="/doctor" element={<DoctorDashboard />} />
+          <Route path="/doctor/patients" element={<DoctorPatients />} />
+          <Route path="/doctor/patients/:id" element={<PatientDetailPage />} />
+          <Route path="/doctor/predictions/:id" element={<PredictionDetailPage />} />
+          <Route path="/doctor/activity" element={<MyActivityPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute role="patient" />}>
+        <Route element={<Layout />}>
+          <Route path="/patient" element={<PatientDashboard />} />
+          <Route path="/patient/scans" element={<PatientScans />} />
+          <Route path="/patient/scans/:id" element={<PredictionDetailPage />} />
+          <Route path="/patient/reports" element={<PatientReports />} />
+          <Route path="/patient/profile" element={<PatientProfile />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Home />} />
+    </Routes>
   );
 }

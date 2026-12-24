@@ -242,6 +242,7 @@ def test_report_lifecycle_and_permissions(world):
             "recommendations": "Refer to neurosurgery"}
     r = world["doca"].post("/reports", json=body)
     assert r.status_code == 201 and r.json()["status"] == "draft" and r.json()["doctor_name"] == "Dr Doca"
+    assert r.json()["doctor_user_id"] == world["doca"].get("/auth/me").json()["id"]
     rid = r.json()["id"]
     assert world["doca"].post("/reports", json=body).status_code == 409  # one report per prediction
     assert world["docb"].post("/reports", json=body).status_code == 404  # not assigned

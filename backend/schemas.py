@@ -189,6 +189,7 @@ class ReportResponse(BaseModel):
     prediction_id: int
     patient_id: int
     doctor_id: int
+    doctor_user_id: int  # lets the frontend tell whether the current doctor wrote it
     doctor_name: str
     observations: str | None
     diagnosis_notes: str | None

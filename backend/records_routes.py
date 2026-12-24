@@ -149,8 +149,9 @@ def prediction_image(prediction_id: int, db: Session = Depends(get_db), user: Us
 # ---------- medical reports ----------
 def _report_response(report: MedicalReport) -> ReportResponse:
     return ReportResponse.model_validate({**{c: getattr(report, c) for c in ReportResponse.model_fields
-                                             if c != "doctor_name"},
-                                          "doctor_name": report.doctor.user.full_name})
+                                             if c not in ("doctor_name", "doctor_user_id")},
+                                          "doctor_name": report.doctor.user.full_name,
+                                          "doctor_user_id": report.doctor.user_id})
 
 
 @router.get("/reports", response_model=list[ReportResponse])
