@@ -198,6 +198,7 @@ class ReportResponse(BaseModel):
     diagnosis_notes: str | None
     recommendations: str | None
     status: str
+    finalized_at: datetime | None
     created_at: datetime
     updated_at: datetime
 

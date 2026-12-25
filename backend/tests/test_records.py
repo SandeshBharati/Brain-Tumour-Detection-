@@ -339,3 +339,48 @@ def test_doctor_phone_must_be_nepali_mobile(client, phone, ok):
         "username": "docphone", "email": "docphone@example.com", "password": PASSWORD,
         "full_name": "Dr Phone", "license_number": "LIC-PHONE", "phone": phone})
     assert r.status_code == (201 if ok else 422)
+
+
+# ---------- report PDF and finalisation date ----------
+def _report(world, **fields):
+    pred = world["doca"].upload(world["p1"]).json()["id"]
+    return world["doca"].post("/reports", json={"prediction_id": pred, **fields}).json()
+
+
+def test_pdf_access_rules(world):
+    url = f"/reports/{_report(world)['id']}/pdf"
+    assert world["pat1"].get(url).status_code == 404  # drafts are hidden from patients
+    assert world["doca"].get(url).status_code == 409
+    assert world["doca"].patch(url[:-4], json={"status": "final"}).status_code == 200
+    r = world["pat1"].get(url)
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    assert r.headers["content-type"] == "application/pdf" and "attachment" in r.headers["content-disposition"]
+    assert r.headers["cache-control"] == "private, no-store"
+    for who, code in (("pat2", 404), ("docb", 404), ("doca", 200), ("docc", 200), ("admin", 200)):
+        assert world[who].get(url).status_code == code, who
+    assert Actor().get(url).status_code == 401
+    world["doca"].patch(url[:-4], json={"status": "draft"})  # reopened: no longer downloadable
+    assert world["pat1"].get(url).status_code == 404
+
+
+def test_pdf_contents_and_markup_is_escaped(world, monkeypatch):
+    monkeypatch.setattr("reportlab.rl_config.pageCompression", 0)  # keep the text readable
+    rep = _report(world, status="final", observations="<b>ObsText <img src='http://x/y.png'/>",
+                  diagnosis_notes="DiagText", recommendations="RecText\n" + "long " * 1900)
+    r = world["pat1"].get(f"/reports/{rep['id']}/pdf")
+    assert r.status_code == 200
+    for expected in (b"Pat1", b"02 Mar 1985", b"Glioma", b"90.00%", b"Dr Doca", b"Finalized on", b"Prediction date",
+                     b"ObsText", b"img src='http", b"DiagText", b"RecText", b"Page 2"):
+        assert expected in r.content, expected
+
+
+def test_finalized_at_tracks_status(world):
+    rep = _report(world)
+    url = f"/reports/{rep['id']}"
+    assert rep["finalized_at"] is None
+    first = world["doca"].patch(url, json={"status": "final"}).json()["finalized_at"]
+    assert first
+    edited = world["doca"].patch(url, json={"observations": "edited", "status": "final"}).json()
+    assert edited["finalized_at"] == first and edited["updated_at"] > first  # edits keep the date
+    assert world["doca"].patch(url, json={"status": "draft"}).json()["finalized_at"] is None
+    assert _report(world, status="final")["finalized_at"]

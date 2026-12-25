@@ -186,6 +186,7 @@ class MedicalReport(Base):
     diagnosis_notes = Column(Text, nullable=True)
     recommendations = Column(Text, nullable=True)
     status = Column(String(10), nullable=False, server_default="draft")  # draft = pending
+    finalized_at = Column(DateTime(timezone=True), nullable=True)  # NULL: draft, or final before 0004
     created_at = created_at_column()
     updated_at = updated_at_column()
 

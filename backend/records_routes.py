@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from audit import log_action
 from database import get_db
 from db_models import AuditLog, DoctorPatient, MedicalReport, Patient, Prediction, User
 from deps import get_current_user, require_doctor, require_patient, require_roles, verify_csrf
+from report_pdf import build_report_pdf
 from schemas import (
     AuditLogResponse, DoctorDashboard, PatientResponse, PatientSelfUpdate, PredictionResponse,
     ReportCreate, ReportResponse, ReportUpdate,
@@ -147,6 +148,15 @@ def prediction_image(prediction_id: int, db: Session = Depends(get_db), user: Us
 
 
 # ---------- medical reports ----------
+def _set_status(report: MedicalReport, new_status: str) -> None:
+    """Change the status and keep finalized_at in step. Editing a final report keeps its date."""
+    if new_status == "final" and report.status != "final":
+        report.finalized_at = func.now()
+    elif new_status == "draft":
+        report.finalized_at = None
+    report.status = new_status
+
+
 def _report_response(report: MedicalReport) -> ReportResponse:
     return ReportResponse.model_validate({**{c: getattr(report, c) for c in ReportResponse.model_fields
                                              if c not in ("doctor_name", "doctor_user_id")},
@@ -172,6 +182,21 @@ def get_report(report_id: int, db: Session = Depends(get_db), user: User = Depen
     return _report_response(get_report_or_404(db, user, report_id))
 
 
+@router.get("/reports/{report_id}/pdf")
+def download_report(report_id: int, request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    """A final report as PDF. Same access rules as reading it; drafts have no PDF for anyone."""
+    report = get_report_or_404(db, user, report_id)
+    if report.status != "final":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only finalized reports can be downloaded.")
+    pdf = build_report_pdf(report)
+    log_action(db, request, "download_report", user.id, "report", report.id)
+    db.commit()
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="medical-report-{report_id}.pdf"',
+        "Cache-Control": "private, no-store"})
+
+
 @router.post("/reports", response_model=ReportResponse, status_code=201)
 def create_report(data: ReportCreate, request: Request, db: Session = Depends(get_db),
                   user: User = Depends(require_doctor)):
@@ -179,7 +204,9 @@ def create_report(data: ReportCreate, request: Request, db: Session = Depends(ge
     if prediction.report is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "A report already exists for this prediction; update it instead.")
     report = MedicalReport(prediction_id=prediction.id, patient_id=prediction.patient_id,
-                           doctor_id=user.doctor_profile.id, **data.model_dump(exclude={"prediction_id"}))
+                           doctor_id=user.doctor_profile.id,
+                           **data.model_dump(exclude={"prediction_id", "status"}))
+    _set_status(report, data.status)
     db.add(report)
     db.flush()
     log_action(db, request, "create_report", user.id, "report", report.id, {"status": report.status})
@@ -197,9 +224,10 @@ def update_report(report_id: int, data: ReportUpdate, request: Request, db: Sess
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the report's author can edit it.")
     changes = data.model_dump(exclude_unset=True)
     for field, value in changes.items():
-        if field == "status" and value is None:
-            continue
-        setattr(report, field, value)
+        if field != "status":
+            setattr(report, field, value)
+        elif value is not None:
+            _set_status(report, value)
     log_action(db, request, "update_report", user.id, "report", report.id, {"fields": sorted(changes)})
     db.commit()
     db.refresh(report)
