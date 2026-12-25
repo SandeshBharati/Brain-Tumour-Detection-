@@ -123,12 +123,45 @@ export function PredictionTable({ predictions, linkTo, patientNames }) {
   );
 }
 
+/** Downloads a final report through the authenticated API. The backend refuses drafts and other people's reports. */
+export function DownloadPdfButton({ reportId, className = "btn btn-primary" }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function download() {
+    setBusy(true); setError("");
+    try {
+      const { data } = await api.get(`/reports/${reportId}/pdf`, { responseType: "blob" });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `medical-report-${reportId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000); // let the browser start saving first
+    } catch (err) {
+      setError(errorMessage(err, "The report could not be downloaded. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <button type="button" className={className} disabled={busy} onClick={download}
+        aria-label={`Download report ${reportId} as PDF`}>{busy ? "Preparing…" : "Download PDF"}</button>
+      <ErrorMessage message={error} />
+    </div>
+  );
+}
+
 export function ReportView({ report }) {
   return (
     <div className="report">
       <div className="report-meta">
         <Badge status={report.status} label={report.status === "final" ? "Final" : "Draft"} />
-        <span className="muted small">By {report.doctor_name} · updated {fmtDate(report.updated_at)}</span>
+        <span className="muted small">By {report.doctor_name}{report.finalized_at && ` · finalized ${fmtDate(report.finalized_at)}`} · updated {fmtDate(report.updated_at)}</span>
       </div>
       {[["Observations", report.observations], ["Diagnosis notes", report.diagnosis_notes], ["Recommendations", report.recommendations]].map(([label, text]) => (
         <div key={label}><h3>{label}</h3><p className="pre">{text || <span className="muted">Not provided.</span>}</p></div>

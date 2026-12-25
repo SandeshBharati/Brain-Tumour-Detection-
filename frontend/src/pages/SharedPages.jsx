@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api, { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { MriImage, PredictionTable, ProbabilityBars, ReportView, ResultSummary, UploadForm } from "../components/Medical";
+import { DownloadPdfButton, MriImage, PredictionTable, ProbabilityBars, ReportView, ResultSummary, UploadForm } from "../components/Medical";
 import { Badge, Card, Disclaimer, EmptyState, ErrorMessage, Loading, PageHeader, PhoneInput, SuccessMessage } from "../components/ui";
 import { ageFrom, fmtDate, fmtDay } from "../format";
 import { useApi } from "../useApi";
@@ -100,7 +100,12 @@ export function ReportList({ reports, role }) {
               <td>{r.doctor_name}</td>
               <td><Badge status={r.status} label={r.status === "final" ? "Final" : "Draft"} /></td>
               <td className="truncate">{r.diagnosis_notes || r.observations || "—"}</td>
-              <td><Link to={predictionPath(role, r.prediction_id)}>Open</Link></td>
+              <td>
+                <div className="actions">
+                  <Link to={predictionPath(role, r.prediction_id)}>Open</Link>
+                  {role === "patient" && r.status === "final" && <DownloadPdfButton reportId={r.id} className="btn btn-outline btn-sm" />}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -141,7 +146,8 @@ export function PredictionDetailPage() {
           <Disclaimer text={p.disclaimer} />
         </Card>
       </div>
-      <Card title="Medical report">
+      <Card title="Medical report"
+        actions={user.role === "patient" && report?.status === "final" && <DownloadPdfButton reportId={report.id} />}>
         <ErrorMessage message={reportError} />
         {report === undefined ? <Loading /> : user.role === "doctor"
           ? <ReportEditor prediction={p} report={report} onSaved={setReport} />
