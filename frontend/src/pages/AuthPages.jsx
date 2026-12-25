@@ -150,7 +150,7 @@ export function RegisterDoctorPage() {
           <Field label="Medical license number" required minLength={3} maxLength={50} {...r.bind("license_number")} />
           <Field label="Specialization (optional)" maxLength={100} {...r.bind("specialization")} />
         </div>
-        <Field label="Phone (optional)" type="tel" maxLength={20} {...r.bind("phone")} />
+        <label className="field"><span>Mobile number (optional)</span><PhoneInput {...r.bind("phone")} /></label>
         <ErrorMessage message={r.error} />
         <button className="btn btn-primary btn-block" disabled={r.busy}>{r.busy ? "Submitting…" : "Submit request"}</button>
       </form>

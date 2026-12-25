@@ -331,3 +331,11 @@ def test_phone_rule_applies_to_profile_and_admin_edits(world):
     assert world["admin"].patch(f"/admin/patients/{world['p1']}", json={"phone": "0123456789"}).status_code == 422
     assert world["admin"].post("/admin/patients", json={"name": "X", "date_of_birth": "1970-01-01",
                                                         "gender": "other", "phone": "9912345678"}).status_code == 422
+
+
+@pytest.mark.parametrize("phone,ok", [("9812345678", True), ("98123456789", False), ("9612345678", False)])
+def test_doctor_phone_must_be_nepali_mobile(client, phone, ok):
+    r = Actor().post("/auth/register/doctor", json={
+        "username": "docphone", "email": "docphone@example.com", "password": PASSWORD,
+        "full_name": "Dr Phone", "license_number": "LIC-PHONE", "phone": phone})
+    assert r.status_code == (201 if ok else 422)

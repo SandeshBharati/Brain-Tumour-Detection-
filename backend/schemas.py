@@ -34,7 +34,7 @@ from pydantic import Field, field_validator  # noqa: E402
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 # Nepali mobile numbers: 10 digits starting with 97 or 98.
 NEPAL_PHONE_PATTERN = r"^9[78]\d{8}$"
-PatientPhone = Annotated[str | None, Field(default=None, pattern=NEPAL_PHONE_PATTERN)]
+NepalPhone = Annotated[str | None, Field(default=None, pattern=NEPAL_PHONE_PATTERN)]
 
 
 class _AccountFields(BaseModel):
@@ -52,13 +52,13 @@ class _AccountFields(BaseModel):
 class PatientRegister(_AccountFields):
     date_of_birth: date
     gender: Literal["male", "female", "other"]
-    phone: PatientPhone = None
+    phone: NepalPhone = None
 
 
 class DoctorRegister(_AccountFields):
     license_number: str = Field(min_length=3, max_length=50)
     specialization: str | None = Field(default=None, max_length=100)
-    phone: str | None = Field(default=None, max_length=20)
+    phone: NepalPhone = None
 
 
 class LoginRequest(BaseModel):
@@ -115,7 +115,7 @@ class PatientCreate(BaseModel):
     date_of_birth: date
     gender: Literal["male", "female", "other"]
     patient_code: str | None = Field(default=None, max_length=20)
-    phone: PatientPhone = None
+    phone: NepalPhone = None
     email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
     notes: str | None = None
 
@@ -127,7 +127,7 @@ class PatientUpdate(BaseModel):
     date_of_birth: date | None = None
     gender: Literal["male", "female", "other"] | None = None
     patient_code: str | None = Field(default=None, max_length=20)
-    phone: PatientPhone = None
+    phone: NepalPhone = None
     email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
     notes: str | None = None
 
@@ -136,7 +136,7 @@ class PatientSelfUpdate(BaseModel):
     """What a patient may change in their own profile."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    phone: PatientPhone = None
+    phone: NepalPhone = None
 
 
 class DoctorResponse(BaseModel):
