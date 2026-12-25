@@ -228,8 +228,46 @@ class AdminStats(BaseModel):
     recent_activity: list[AuditLogResponse]
 
 
+class RecentPatient(BaseModel):
+    id: int
+    name: str
+    patient_code: str | None
+    created_at: datetime
+    updated_at: datetime
+    # Scans by report state; all zero means the patient has no scans yet.
+    pending_review: int
+    draft_reports: int
+    final_reports: int
+
+
 class DoctorDashboard(BaseModel):
+    """Assigned patients only. pending_review + draft_reports + completed_reports = total_predictions."""
+
     assigned_patients: int
+    total_predictions: int
+    pending_review: int  # scans with no report yet
+    draft_reports: int
+    recent_patients: list[RecentPatient]
     pending_reports: int  # predictions of assigned patients with no report or only a draft
     completed_reports: int  # final reports for assigned patients
     recent_predictions: list[PredictionResponse]
+
+
+class ClassCount(BaseModel):
+    predicted_class: str
+    count: int
+
+
+class DayCount(BaseModel):
+    day: date
+    count: int
+
+
+class DoctorAnalytics(BaseModel):
+    """Predictions of assigned patients per class and per day (Nepal time), both dates included."""
+
+    date_from: date
+    date_to: date
+    total: int
+    by_class: list[ClassCount]
+    by_day: list[DayCount]  # every day in the range, including days with 0

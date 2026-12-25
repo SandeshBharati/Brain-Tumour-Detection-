@@ -384,3 +384,60 @@ def test_finalized_at_tracks_status(world):
     assert edited["finalized_at"] == first and edited["updated_at"] > first  # edits keep the date
     assert world["doca"].patch(url, json={"status": "draft"}).json()["finalized_at"] is None
     assert _report(world, status="final")["finalized_at"]
+
+
+# ---------- doctor analytics ----------
+def _set_prediction(prediction_id, cls, when):
+    with engine.begin() as c:
+        c.execute(text("UPDATE predictions SET predicted_class=:c, created_at=:w WHERE id=:i"),
+                  {"c": cls, "w": when, "i": prediction_id})
+
+
+def test_dashboard_counts_and_recent_patients(world):
+    preds = [world["doca"].upload(world["p1"]).json()["id"] for _ in range(4)]
+    world["pat2"].upload()  # not assigned to doctor A
+    world["doca"].post("/reports", json={"prediction_id": preds[0], "status": "final"})
+    world["docc"].post("/reports", json={"prediction_id": preds[1]})  # a co-assigned doctor's draft counts too
+    d = world["doca"].get("/doctor/dashboard").json()
+    assert (d["assigned_patients"], d["total_predictions"], d["pending_review"], d["draft_reports"],
+            d["pending_reports"], d["completed_reports"]) == (1, 4, 2, 1, 3, 1)
+    assert [(p["id"], p["pending_review"], p["draft_reports"], p["final_reports"]) for p in d["recent_patients"]] \
+        == [(world["p1"], 2, 1, 1)]
+    empty = world["docb"].get("/doctor/dashboard").json()  # no assigned patients
+    assert (empty["assigned_patients"], empty["total_predictions"], empty["recent_patients"]) == (0, 0, [])
+
+    world["admin"].post("/admin/assignments", json={"doctor_id": world["doca_id"], "patient_id": world["p2"]})
+    order = lambda: [p["id"] for p in world["doca"].get("/doctor/dashboard").json()["recent_patients"]]  # noqa: E731
+    assert order() == [world["p2"], world["p1"]]  # newest first
+    world["pat1"].patch("/patients/me", json={"phone": "9812345678"})
+    assert order() == [world["p1"], world["p2"]]  # an update moves a patient up
+
+
+def test_analytics_groups_by_class_and_nepal_day(world):
+    a, b, c, outside = [world["doca"].upload(world["p1"]).json()["id"] for _ in range(4)]
+    hidden = world["pat2"].upload().json()["id"]
+    _set_prediction(a, "glioma", "2026-03-10 18:14:59+00")  # 23:59:59 on 10 March in Nepal
+    _set_prediction(b, "notumor", "2026-03-10 18:15:00+00")  # 00:00 on 11 March in Nepal
+    _set_prediction(c, "glioma", "2026-03-12 05:00:00+00")
+    _set_prediction(outside, "pituitary", "2026-03-12 18:15:00+00")  # 13 March in Nepal
+    _set_prediction(hidden, "meningioma", "2026-03-11 05:00:00+00")  # unassigned patient
+    params = {"from": "2026-03-09", "to": "2026-03-12"}
+    d = world["doca"].get("/doctor/analytics", params=params).json()
+    assert d["total"] == 3
+    assert {x["predicted_class"]: x["count"] for x in d["by_class"]} == {
+        "glioma": 2, "meningioma": 0, "pituitary": 0, "notumor": 1}
+    assert [(x["day"], x["count"]) for x in d["by_day"]] == [
+        ("2026-03-09", 0), ("2026-03-10", 1), ("2026-03-11", 1), ("2026-03-12", 1)]
+    assert world["docb"].get("/doctor/analytics", params=params).json()["total"] == 0
+
+
+def test_analytics_defaults_validation_and_roles(world):
+    world["doca"].upload(world["p1"])
+    d = world["doca"].get("/doctor/analytics").json()
+    assert len(d["by_day"]) == 30 and d["total"] == 1 and d["by_day"][-1]["count"] == 1
+    for params, code in (({"from": "2026-03-02", "to": "2026-03-01"}, 400), ({"from": "2024-01-01", "to": "2026-01-01"}, 400),
+                         ({"from": "bad"}, 422), ({"to": "0001-01-05"}, 200)):
+        assert world["doca"].get("/doctor/analytics", params=params).status_code == code, params
+    for who in ("admin", "pat1"):
+        assert world[who].get("/doctor/analytics").status_code == 403
+    assert Actor().get("/doctor/analytics").status_code == 401

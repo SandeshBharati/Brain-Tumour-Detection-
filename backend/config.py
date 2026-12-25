@@ -1,6 +1,7 @@
 """Settings read from environment variables (.env)."""
 
 import os
+from datetime import timedelta, timezone
 
 from dotenv import load_dotenv
 
@@ -31,3 +32,6 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5
 # Login rate limit: this many failures per email + IP within the window blocks further tries.
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_MINUTES = 15
+
+# Used for dates in PDF reports and for daily totals. Nepal has no daylight saving.
+NEPAL_TIME = timezone(timedelta(hours=5, minutes=45))

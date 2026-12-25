@@ -3,7 +3,7 @@
 Access checks happen in the endpoint; this module only does the layout.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -13,10 +13,10 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from config import NEPAL_TIME
 from db_models import MedicalReport
 from schemas import AI_DISCLAIMER
 
-NEPAL_TIME = timezone(timedelta(hours=5, minutes=45))  # Nepal has no daylight saving
 CLASS_LABELS = {"glioma": "Glioma", "meningioma": "Meningioma", "notumor": "No Tumor", "pituitary": "Pituitary Tumor"}
 ACCENT = colors.HexColor("#0f4c81")
 

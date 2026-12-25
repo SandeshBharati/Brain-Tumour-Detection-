@@ -4,9 +4,10 @@ Every endpoint requires login; which records a user sees is decided in access.py
 """
 
 import uuid
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -17,13 +18,14 @@ from access import (
     reports_query, restrict_to_visible,
 )
 from audit import log_action
+from config import NEPAL_TIME
 from database import get_db
 from db_models import AuditLog, DoctorPatient, MedicalReport, Patient, Prediction, User
 from deps import get_current_user, require_doctor, require_patient, require_roles, verify_csrf
 from report_pdf import build_report_pdf
 from schemas import (
-    AuditLogResponse, DoctorDashboard, PatientResponse, PatientSelfUpdate, PredictionResponse,
-    ReportCreate, ReportResponse, ReportUpdate,
+    AuditLogResponse, ClassCount, DayCount, DoctorAnalytics, DoctorDashboard, PatientResponse, PatientSelfUpdate, PredictionResponse,
+    RecentPatient, ReportCreate, ReportResponse, ReportUpdate,
 )
 
 router = APIRouter(tags=["records"], dependencies=[Depends(verify_csrf)])
@@ -235,22 +237,72 @@ def update_report(report_id: int, data: ReportUpdate, request: Request, db: Sess
 
 
 # ---------- doctor dashboard and own activity ----------
+PREDICTION_CLASSES = ("glioma", "meningioma", "pituitary", "notumor")
+MAX_ANALYTICS_DAYS = 366
+
+
+def _assigned_patient_ids(user: User):
+    return select(DoctorPatient.patient_id).where(DoctorPatient.doctor_id == user.doctor_profile.id)
+
+
 @router.get("/doctor/dashboard", response_model=DoctorDashboard)
 def doctor_dashboard(db: Session = Depends(get_db), user: User = Depends(require_doctor)):
-    assigned = select(DoctorPatient.patient_id).where(DoctorPatient.doctor_id == user.doctor_profile.id)
-    predictions = select(Prediction).where(Prediction.patient_id.in_(assigned))
-    pending = predictions.outerjoin(MedicalReport).where(
-        or_(MedicalReport.id.is_(None), MedicalReport.status == "draft"))
-    completed = select(MedicalReport).where(MedicalReport.patient_id.in_(assigned), MedicalReport.status == "final")
+    assigned = _assigned_patient_ids(user)
+    # Every scan is in exactly one state: no report yet, draft or final.
+    states = (func.count(Prediction.id).filter(MedicalReport.id.is_(None)),
+              func.count(MedicalReport.id).filter(MedicalReport.status == "draft"),
+              func.count(MedicalReport.id).filter(MedicalReport.status == "final"))
 
-    def count(query):
-        return db.scalar(select(func.count()).select_from(query.subquery()))
+    pending, drafts, final = db.execute(
+        select(*states).select_from(Prediction).outerjoin(MedicalReport).where(Prediction.patient_id.in_(assigned))
+    ).one()
+    recent = db.execute(
+        select(Patient, *states).select_from(Patient)
+        .outerjoin(Prediction, Prediction.patient_id == Patient.id)
+        .outerjoin(MedicalReport, MedicalReport.prediction_id == Prediction.id)
+        .where(Patient.id.in_(assigned)).group_by(Patient.id)
+        .order_by(Patient.updated_at.desc(), Patient.id.desc()).limit(5)
+    ).all()
+    predictions = select(Prediction).where(Prediction.patient_id.in_(assigned))
 
     return DoctorDashboard(
-        assigned_patients=count(assigned),
-        pending_reports=count(pending),
-        completed_reports=count(completed),
+        assigned_patients=db.scalar(select(func.count()).select_from(assigned.subquery())),
+        total_predictions=pending + drafts + final,
+        pending_review=pending,
+        draft_reports=drafts,
+        pending_reports=pending + drafts,
+        completed_reports=final,
+        recent_patients=[RecentPatient(id=p.id, name=p.name, patient_code=p.patient_code, created_at=p.created_at,
+                                       updated_at=p.updated_at, pending_review=n, draft_reports=d, final_reports=f)
+                         for p, n, d, f in recent],
         recent_predictions=db.scalars(predictions.order_by(Prediction.created_at.desc()).limit(10)).all(),
+    )
+
+
+@router.get("/doctor/analytics", response_model=DoctorAnalytics)
+def doctor_analytics(date_from: date | None = Query(None, alias="from"), date_to: date | None = Query(None, alias="to"),
+                     db: Session = Depends(get_db), user: User = Depends(require_doctor)):
+    """Chart data for assigned patients. Default: the last 30 days, in Nepal time."""
+    date_to = date_to or datetime.now(NEPAL_TIME).date()
+    if date_from is None:
+        date_from = date_to - timedelta(days=min(29, (date_to - date.min).days))
+    if date_from > date_to:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The start date must not be after the end date.")
+    days = (date_to - date_from).days + 1
+    if days > MAX_ANALYTICS_DAYS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Choose a range of at most {MAX_ANALYTICS_DAYS} days.")
+
+    local_day = func.date(func.timezone("Asia/Kathmandu", Prediction.created_at))
+    in_range = (Prediction.patient_id.in_(_assigned_patient_ids(user)), local_day.between(date_from, date_to))
+    by_class = dict(db.execute(select(Prediction.predicted_class, func.count()).where(*in_range)
+                               .group_by(Prediction.predicted_class)).tuples().all())
+    by_day = dict(db.execute(select(local_day, func.count()).where(*in_range).group_by(local_day)).tuples().all())
+
+    all_days = [date_from + timedelta(days=i) for i in range(days)]
+    return DoctorAnalytics(
+        date_from=date_from, date_to=date_to, total=sum(by_class.values()),
+        by_class=[ClassCount(predicted_class=c, count=by_class.get(c, 0)) for c in PREDICTION_CLASSES],
+        by_day=[DayCount(day=d, count=by_day.get(d, 0)) for d in all_days],
     )
 
 
