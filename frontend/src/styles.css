@@ -88,7 +88,7 @@ tr:last-child td { border-bottom: none; }
 .row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 
 /* Badges and alerts */
-.badge { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; text-transform: capitalize; }
+.badge { display: inline-block; white-space: nowrap; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; text-transform: capitalize; }
 .badge-success { background: #ccfbf1; color: #115e59; }
 .badge-warning { background: #fef3c7; color: #92400e; }
 .badge-danger { background: #fee2e2; color: #991b1b; }
@@ -166,6 +166,45 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .auth-footer { margin-top: 1.25rem; font-size: 0.88rem; color: var(--text-2); text-align: center; }
 
 /* Responsive */
+/* Dashboard charts */
+.dash-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.25rem; align-items: start; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.filter-row .field { min-width: 160px; }
+.is-refreshing { opacity: 0.55; transition: opacity 0.15s; }
+.chart-note { margin: -0.6rem 0 1rem; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.4rem; }
+.bars li { display: grid; grid-template-columns: 115px 1fr 40px; align-items: center; gap: 0.75rem; font-size: 0.9rem; }
+.bars-track { height: 22px; border-left: 1px solid var(--border); }
+.bars-fill { display: block; height: 100%; background: var(--secondary); border-radius: 0 4px 4px 0; transition: width 0.2s; }
+.bars li:hover .bars-fill { filter: brightness(1.12); }
+.bars-value { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.line-chart { position: relative; }
+.line-chart svg { display: block; touch-action: pan-y; }
+.grid-line { stroke: var(--border); }
+.tick { font-size: 12px; fill: var(--text-2); font-variant-numeric: tabular-nums; }
+.trend-line { fill: none; stroke: var(--secondary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-dot { fill: var(--secondary); stroke: var(--card); stroke-width: 2; }
+.crosshair { stroke: var(--text-2); }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; white-space: nowrap;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.35rem 0.6rem; font-size: 0.82rem; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12); }
+.chart-tip span { color: var(--text-2); }
+.chart-table { margin-top: 0.5rem; font-size: 0.85rem; }
+.chart-table summary { cursor: pointer; color: var(--text-2); }
+.chart-table-scroll { max-height: 220px; overflow-y: auto; }
+.status-bar { display: flex; gap: 2px; height: 14px; margin-bottom: 1.1rem; }
+.status-bar span { flex-basis: 0; min-width: 4px; }
+.status-bar span:first-child { border-radius: 7px 0 0 7px; }
+.status-bar span:last-child { border-radius: 0 7px 7px 0; }
+.status-bar span:only-child { border-radius: 7px; }
+.status-pending { background: #d97706; }
+.status-draft { background: var(--accent); }
+.status-final { background: var(--secondary); }
+.status-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.status-legend li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.status-name { flex: 1; display: flex; flex-direction: column; }
+.status-share { width: 2.6rem; text-align: right; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
 @media (max-width: 900px) {
   /* The sidebar becomes a panel over the content, below the top bar so the menu button stays reachable. */
   .sidebar { position: fixed; top: var(--topbar-h); bottom: 0; left: 0; z-index: 30; max-width: 80vw; }
@@ -173,11 +212,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .sidebar-backdrop { position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 20; background: rgba(15, 23, 42, 0.45); }
   .content { padding: 1rem; }
   .topbar { padding: 0 1rem 0 0.5rem; }
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .dash-split { grid-template-columns: minmax(0, 1fr); }
   .details { grid-template-columns: 1fr; gap: 0.1rem; }
   .details dd { margin-bottom: 0.5rem; }
   .prob-row { grid-template-columns: 100px 1fr 52px; }
 }
+
+@media (max-width: 600px) { .wide-only { display: none; } .dash-split td, .dash-split th { padding-left: 0.4rem; padding-right: 0.4rem; } }
 
 /* Password field with show/hide button */
 .password-input { position: relative; display: flex; }

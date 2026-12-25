@@ -5,7 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 const NAV = {
   admin: [["/admin", "Dashboard"], ["/admin/doctors", "Doctors"], ["/admin/patients", "Patients"],
           ["/admin/assignments", "Assignments"], ["/admin/activity", "Activity log"]],
-  doctor: [["/doctor", "Dashboard"], ["/doctor/patients", "My patients"], ["/doctor/activity", "My activity"]],
+  doctor: [["/doctor", "Dashboard"], ["/doctor/patients", "My patients"]],
   patient: [["/patient", "Dashboard"], ["/patient/scans", "My scans"], ["/patient/reports", "Medical reports"],
             ["/patient/profile", "Profile"]],
 };

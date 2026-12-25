@@ -39,12 +39,13 @@ BrainTumourProject/
 ├── backend/
 │   ├── ml_models/            final_model.keras (not in Git, ~290 MB), meta.json
 │   ├── uploads/              uploaded MRI images (not in Git; never served publicly)
-│   ├── alembic/              database migrations 0001-0003
+│   ├── alembic/              database migrations 0001-0004
 │   ├── tests/                pytest suite + live_integration.py
 │   ├── main.py               app setup, CORS, routers
 │   ├── auth_routes.py        /auth: register, login, refresh, logout, me, csrf
 │   ├── admin_routes.py       /admin: stats, doctors, patients, assignments, audit logs
-│   ├── records_routes.py     /patients, /predict, /predictions, /reports, /doctor/dashboard
+│   ├── records_routes.py     /patients, /predict, /predictions, /reports (+ PDF), /doctor/dashboard, /doctor/analytics
+│   ├── report_pdf.py         layout of the downloadable medical report PDF
 │   ├── access.py             record-level access rules (one place)
 │   ├── deps.py               current user, role checks, CSRF check
 │   ├── security.py           Argon2id, JWT, token hashing
@@ -102,7 +103,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 Copy the model files `final_model.keras` and `meta.json` into `backend/ml_models/`, then create the tables and the first admin:
 
 ```bash
-alembic upgrade head                   # creates all tables (migrations 0001-0003)
+alembic upgrade head                   # creates all tables (migrations 0001-0004)
 python create_admin.py                 # prompts for username, email, name, password
 uvicorn main:app --reload              # API on http://localhost:8000 (docs: /docs)
 ```
@@ -195,6 +196,7 @@ Nine tables, managed by **Alembic** (`backend/alembic/versions`):
 | `0001` | Baseline: the original `users`, `patients`, `predictions` tables. The existing database was *stamped* at this revision, not recreated. |
 | `0002` | Roles, doctor profiles, assignments, reports, sessions, login attempts, audit logs. Refuses to run if users already exist. |
 | `0003` | `predictions.patient_id` and `user_id` become required. Refuses to run if any row lacks them. |
+| `0004` | Adds `medical_reports.finalized_at` (nullable). Existing rows are unchanged. |
 
 No foreign key cascades deletes. Accounts are deactivated rather than deleted, so history is kept.
 
@@ -225,11 +227,11 @@ Tests never touch `brain_tumor_db`. `tests/conftest.py` switches to `brain_tumor
 
 ```bash
 cd backend
-pytest tests -q                                            # 50 tests, about 1 minute
+pytest tests -q                                            # 66 tests, about 1.5 minutes
 python tests/live_integration.py path/to/glioma.jpg        # real server + real model, about 1 minute
 ```
 
-**Last results:** 50 of 50 automated tests passed, and 25 of 25 live end-to-end checks passed (real model: `Te-gl_10.jpg` classified as glioma at 95.38%).
+**Last results:** 66 of 66 automated tests passed, and 25 of 25 live end-to-end checks passed (real model: `Te-gl_10.jpg` classified as glioma at 95.38%).
 
 The tests cover:
 - registration and login, password hashing, JWT expiry and tampering;
