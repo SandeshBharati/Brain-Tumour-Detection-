@@ -169,3 +169,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .details dd { margin-bottom: 0.5rem; }
   .prob-row { grid-template-columns: 100px 1fr 52px; }
 }
+
+/* Password field with show/hide button */
+.password-input { position: relative; display: flex; }
+.password-input input { flex: 1; padding-right: 2.6rem; }
+.eye-btn { position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); background: none; border: none;
+  padding: 0.3rem; color: var(--text-2); cursor: pointer; display: flex; border-radius: 6px; }
+.eye-btn:hover { color: var(--primary); }

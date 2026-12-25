@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import api, { errorMessage } from "../../api/client";
-import { Badge, Card, EmptyState, ErrorMessage, Loading, PageHeader, StatCard, SuccessMessage } from "../../components/ui";
+import { Badge, Card, EmptyState, ErrorMessage, Loading, PageHeader, PasswordInput, PhoneInput, StatCard, SuccessMessage } from "../../components/ui";
 import { fmtDate } from "../../format";
 import { useApi } from "../../useApi";
 import { AuditTable } from "../SharedPages";
@@ -99,7 +99,7 @@ function CreateDoctorForm({ onCreated }) {
           <label className="field"><span>Full name</span><input required {...bind("full_name")} /></label>
           <label className="field"><span>Username</span><input required minLength={3} pattern="[A-Za-z0-9_.\-]+" {...bind("username")} /></label>
           <label className="field"><span>Email</span><input type="email" required {...bind("email")} /></label>
-          <label className="field"><span>Temporary password</span><input type="password" required minLength={8} autoComplete="new-password" {...bind("password")} /></label>
+          <label className="field"><span>Temporary password</span><PasswordInput required minLength={8} autoComplete="new-password" {...bind("password")} /></label>
           <label className="field"><span>License number</span><input required minLength={3} {...bind("license_number")} /></label>
           <label className="field"><span>Specialization</span><input {...bind("specialization")} /></label>
         </div>
@@ -165,7 +165,7 @@ function CreatePatientForm({ onCreated }) {
           <label className="field"><span>Date of birth</span><input type="date" required {...bind("date_of_birth")} /></label>
           <label className="field"><span>Gender</span><select required {...bind("gender")}><option value="">Select…</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
           <label className="field"><span>Patient code</span><input maxLength={20} {...bind("patient_code")} /></label>
-          <label className="field"><span>Phone</span><input {...bind("phone")} /></label>
+          <label className="field"><span>Mobile number</span><PhoneInput {...bind("phone")} /></label>
           <label className="field"><span>Email</span><input type="email" {...bind("email")} /></label>
         </div>
         <label className="field"><span>Notes</span><textarea rows={2} {...bind("notes")} /></label>

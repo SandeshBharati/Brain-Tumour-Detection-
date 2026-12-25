@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import api, { ensureCsrf, errorMessage } from "../api/client";
 import { HOME_BY_ROLE, useAuth } from "../auth/AuthContext";
-import { ErrorMessage, SuccessMessage } from "../components/ui";
+import { ErrorMessage, NEPAL_PHONE_HINT, PasswordInput, PhoneInput, SuccessMessage } from "../components/ui";
 
 function AuthShell({ title, subtitle, children, footer }) {
   return (
@@ -19,7 +19,8 @@ function AuthShell({ title, subtitle, children, footer }) {
 }
 
 function Field({ label, ...props }) {
-  return <label className="field"><span>{label}</span><input {...props} /></label>;
+  const input = props.type === "password" ? <PasswordInput {...props} /> : <input {...props} />;
+  return <label className="field"><span>{label}</span>{input}</label>;
 }
 
 export function LoginPage() {
@@ -124,7 +125,8 @@ export function RegisterPatientPage() {
             </select>
           </label>
         </div>
-        <Field label="Phone (optional)" type="tel" maxLength={20} {...r.bind("phone")} />
+        <label className="field"><span>Mobile number (optional)</span><PhoneInput {...r.bind("phone")} />
+          <small className="muted">{NEPAL_PHONE_HINT}</small></label>
         <ErrorMessage message={r.error} />
         <button className="btn btn-primary btn-block" disabled={r.busy}>{r.busy ? "Creating account…" : "Create account"}</button>
       </form>

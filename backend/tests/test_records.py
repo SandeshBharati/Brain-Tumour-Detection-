@@ -137,7 +137,7 @@ def test_admin_creates_and_updates_patient(world):
         "name": "Walk In", "date_of_birth": "1970-01-01", "gender": "other", "patient_code": "P-0001"})
     assert r.status_code == 201 and r.json()["user_id"] is None
     pid = r.json()["id"]
-    assert world["admin"].patch(f"/admin/patients/{pid}", json={"phone": "123"}).json()["phone"] == "123"
+    assert world["admin"].patch(f"/admin/patients/{pid}", json={"phone": "9812345678"}).json()["phone"] == "9812345678"
     assert world["admin"].patch(f"/admin/patients/{world['p1']}", json={"patient_code": "P-0001"}).status_code == 409
     assert len(world["admin"].get("/patients").json()) == 3
 
@@ -178,8 +178,8 @@ def test_patient_search_is_scoped(world):
 
 
 def test_patient_updates_own_profile_only_allowed_fields(world):
-    r = world["pat1"].patch("/patients/me", json={"phone": "555", "gender": "female"})
-    assert r.status_code == 200 and r.json()["phone"] == "555" and r.json()["gender"] == "male"
+    r = world["pat1"].patch("/patients/me", json={"phone": "9801112222", "gender": "female"})
+    assert r.status_code == 200 and r.json()["phone"] == "9801112222" and r.json()["gender"] == "male"
     assert world["doca"].patch("/patients/me", json={"phone": "1"}).status_code == 403
 
 
@@ -313,3 +313,21 @@ def test_doctor_filters_draft_reports(world):
     world["doca"].post("/reports", json={"prediction_id": preds[1], "status": "final"})
     drafts = world["doca"].get("/reports", params={"report_status": "draft"}).json()
     assert [r["prediction_id"] for r in drafts] == [preds[0]]
+
+
+# ---------- Nepali mobile number validation ----------
+@pytest.mark.parametrize("phone,ok", [("9812345678", True), ("9712345678", True), ("9612345678", False),
+                                      ("981234567", False), ("98123456789", False), ("98-1234567", False)])
+def test_patient_phone_must_be_nepali_mobile(client, phone, ok):
+    r = Actor().post("/auth/register/patient", json={
+        "username": "phone1", "email": "phone1@example.com", "password": PASSWORD, "full_name": "Phone Test",
+        "date_of_birth": "1990-01-01", "gender": "male", "phone": phone})
+    assert r.status_code == (201 if ok else 422)
+
+
+def test_phone_rule_applies_to_profile_and_admin_edits(world):
+    assert world["pat1"].patch("/patients/me", json={"phone": "12345"}).status_code == 422
+    assert world["pat1"].patch("/patients/me", json={"phone": "9801234567"}).json()["phone"] == "9801234567"
+    assert world["admin"].patch(f"/admin/patients/{world['p1']}", json={"phone": "0123456789"}).status_code == 422
+    assert world["admin"].post("/admin/patients", json={"name": "X", "date_of_birth": "1970-01-01",
+                                                        "gender": "other", "phone": "9912345678"}).status_code == 422

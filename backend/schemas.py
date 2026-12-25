@@ -27,11 +27,14 @@ class PredictionResponse(BaseModel):
 
 # ---------- Authentication ----------
 from datetime import date  # noqa: E402
-from typing import Literal  # noqa: E402
+from typing import Annotated, Literal  # noqa: E402
 
 from pydantic import Field, field_validator  # noqa: E402
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+# Nepali mobile numbers: 10 digits starting with 97 or 98.
+NEPAL_PHONE_PATTERN = r"^9[78]\d{8}$"
+PatientPhone = Annotated[str | None, Field(default=None, pattern=NEPAL_PHONE_PATTERN)]
 
 
 class _AccountFields(BaseModel):
@@ -49,7 +52,7 @@ class _AccountFields(BaseModel):
 class PatientRegister(_AccountFields):
     date_of_birth: date
     gender: Literal["male", "female", "other"]
-    phone: str | None = Field(default=None, max_length=20)
+    phone: PatientPhone = None
 
 
 class DoctorRegister(_AccountFields):
@@ -112,7 +115,7 @@ class PatientCreate(BaseModel):
     date_of_birth: date
     gender: Literal["male", "female", "other"]
     patient_code: str | None = Field(default=None, max_length=20)
-    phone: str | None = Field(default=None, max_length=20)
+    phone: PatientPhone = None
     email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
     notes: str | None = None
 
@@ -124,7 +127,7 @@ class PatientUpdate(BaseModel):
     date_of_birth: date | None = None
     gender: Literal["male", "female", "other"] | None = None
     patient_code: str | None = Field(default=None, max_length=20)
-    phone: str | None = Field(default=None, max_length=20)
+    phone: PatientPhone = None
     email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
     notes: str | None = None
 
@@ -133,7 +136,7 @@ class PatientSelfUpdate(BaseModel):
     """What a patient may change in their own profile."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    phone: str | None = Field(default=None, max_length=20)
+    phone: PatientPhone = None
 
 
 class DoctorResponse(BaseModel):

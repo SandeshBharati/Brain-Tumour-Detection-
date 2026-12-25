@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import api, { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { MriImage, PredictionTable, ProbabilityBars, ReportView, ResultSummary, UploadForm } from "../components/Medical";
-import { Badge, Card, Disclaimer, EmptyState, ErrorMessage, Loading, PageHeader, SuccessMessage } from "../components/ui";
+import { Badge, Card, Disclaimer, EmptyState, ErrorMessage, Loading, PageHeader, PhoneInput, SuccessMessage } from "../components/ui";
 import { ageFrom, fmtDate, fmtDay } from "../format";
 import { useApi } from "../useApi";
 
@@ -76,7 +76,7 @@ function PatientEditForm({ patient, onSaved }) {
           <label className="field"><span>Patient code</span><input maxLength={20} {...bind("patient_code")} /></label>
           <label className="field"><span>Date of birth</span><input type="date" required {...bind("date_of_birth")} /></label>
           <label className="field"><span>Gender</span><select {...bind("gender")}><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
-          <label className="field"><span>Phone</span><input {...bind("phone")} /></label>
+          <label className="field"><span>Mobile number</span><PhoneInput {...bind("phone")} /></label>
           <label className="field"><span>Email</span><input type="email" {...bind("email")} /></label>
         </div>
         <label className="field"><span>Notes</span><textarea rows={3} {...bind("notes")} /></label>

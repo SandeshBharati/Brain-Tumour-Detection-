@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import api, { errorMessage } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import { PredictionTable, ProbabilityBars, ResultSummary, UploadForm } from "../../components/Medical";
-import { Card, Disclaimer, ErrorMessage, Loading, PageHeader, StatCard, SuccessMessage } from "../../components/ui";
+import { Card, Disclaimer, ErrorMessage, Loading, NEPAL_PHONE_HINT, PageHeader, PhoneInput, StatCard, SuccessMessage } from "../../components/ui";
 import { ageFrom, fmtDay } from "../../format";
 import { useApi } from "../../useApi";
 import { ReportList } from "../SharedPages";
@@ -106,7 +106,8 @@ export function PatientProfile() {
         {form ? (
           <form className="form" onSubmit={save}>
             <label className="field"><span>Name</span><input required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label className="field"><span>Phone</span><input type="tel" maxLength={20} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+            <label className="field"><span>Mobile number</span><PhoneInput value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <small className="muted">{NEPAL_PHONE_HINT}</small></label>
             <ErrorMessage message={error} />
             <div className="actions"><button className="btn btn-primary">Save</button><button type="button" className="btn btn-link" onClick={() => setForm(null)}>Cancel</button></div>
           </form>
